@@ -26,25 +26,24 @@ const sendVerificationEmail = async (user) => {
 };
 
 export const verifyUserToken = async (verificationToken) => {
-  try {
-    const user = await findUser({ verificationToken });
-    if (!user) {
-      throw HttpError(404, "User not found");
-    }
-    if (user.verified) {
-      throw HttpError(400, "Verification has already been passed");
-    }
-    await user.update({ verified: true, verificationToken: null });
-    return true;
-  } catch (error) {
-    throw HttpError(400, "Invalid token");
+  const user = await findUser({ verificationToken });
+  if (!user) {
+    return;
   }
+  if (user.verified) {
+    throw HttpError(400, "Verification has already been passed");
+  }
+  await user.update({ verified: true, verificationToken: null });
+  return true;
 };
 
 export const verifyUserEmail = async (email) => {
   const user = await findUser({ email });
   if (!user) {
-    return null;
+    return;
+  }
+  if (user.verified) {
+    throw HttpError(400, "Verification has already been passed");
   }
   await sendVerificationEmail(user);
   return true;
