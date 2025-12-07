@@ -6,17 +6,30 @@ import {
   logoutUser,
   updateSubscription,
   updateAvatar,
-  verifyUser,
+  verifyUserToken,
+  verifyUserEmail,
 } from "../services/authServices.js";
 
-export const verifyUserController = async (req, res) => {
+export const verifyUserTokenController = async (req, res) => {
   const { verificationToken } = req.params;
-  const user = await verifyUser(verificationToken);
+  const user = await verifyUserToken(verificationToken);
 
   if (!user) {
     return res.status(404).json({ message: "User not found" });
   }
   res.json({ message: "Verification successful" });
+};
+
+export const verifyUserEmailController = async (req, res) => {
+  if (!req.body || Object.keys(req.body).length === 0) {
+    return res.status(400).json({ message: "Missing required field email" });
+  }
+  const { email } = req.body;
+  const user = await verifyUserEmail(email);
+  if (!user) {
+    return res.status(404).json({ message: "User not found" });
+  }
+  res.json({ message: "Verification email sent" });
 };
 
 export const registerController = async (req, res) => {

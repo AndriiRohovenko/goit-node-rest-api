@@ -6,7 +6,8 @@ import {
   logoutController,
   updateUserSubscription,
   updateUserAvatar,
-  verifyUserController,
+  verifyUserTokenController,
+  verifyUserEmailController,
 } from "../controllers/authControllers.js";
 
 import validateBody from "../helpers/validateBody.js";
@@ -14,6 +15,7 @@ import {
   registerUserSchema,
   loginUserSchema,
   updateSubscriptionSchema,
+  verifyEmailSchema,
 } from "../schemas/authSchemas.js";
 import authenticate from "../middlewares/authenticate.js";
 import upload from "../middlewares/upload.js";
@@ -45,6 +47,11 @@ authRouter.patch(
   updateUserAvatar
 );
 
-authRouter.get("/verify/:verificationToken", verifyUserController);
+authRouter.get("/verify/:verificationToken", verifyUserTokenController);
+authRouter.post(
+  "/verify",
+  validateBody(verifyEmailSchema),
+  verifyUserEmailController
+);
 
 export default authRouter;

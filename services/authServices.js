@@ -17,14 +17,22 @@ export const findUser = (where) => {
   return User.findOne({ where });
 };
 
-export const verifyUser = async (verificationToken) => {
+const sendVerificationEmail = async (user) => {
+  const verificationToken = nanoid();
+  const verifyLink = `${PUBLIC_BASE_URL}/api/auth/verify/${verificationToken}`;
+  const emailHtml = await loadTemplate("verifyEmail.html", { verifyLink });
+  await sendEmail(user.email, "Verify your email", emailHtml);
+  await user.update({ verificationToken });
+};
+
+export const verifyUserToken = async (verificationToken) => {
   try {
     const user = await findUser({ verificationToken });
     if (!user) {
       throw HttpError(404, "User not found");
     }
     if (user.verified) {
-      throw HttpError(400, "User already verified");
+      throw HttpError(400, "Verification has already been passed");
     }
     await user.update({ verified: true, verificationToken: null });
     return true;
@@ -33,16 +41,20 @@ export const verifyUser = async (verificationToken) => {
   }
 };
 
+export const verifyUserEmail = async (email) => {
+  const user = await findUser({ email });
+  if (!user) {
+    return null;
+  }
+  await sendVerificationEmail(user);
+  return true;
+};
+
 export const registerUser = async (payload) => {
   const hashedPassword = await bcrypt.hash(payload.password, 10);
   const newUser = await User.create({ ...payload, password: hashedPassword });
 
-  const verificationToken = nanoid();
-  const verifyLink = `${PUBLIC_BASE_URL}/api/auth/verify/${verificationToken}`;
-  const emailHtml = await loadTemplate("verifyEmail.html", { verifyLink });
-
-  await sendEmail(newUser.email, "Verify your email", emailHtml);
-  await newUser.update({ verificationToken });
+  await sendVerificationEmail(newUser);
 
   const avatarURL = gravatar.url(newUser.email, { s: "250" }, true);
   await newUser.update({ avatarURL });
