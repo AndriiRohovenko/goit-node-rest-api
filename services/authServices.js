@@ -5,17 +5,55 @@ import bcrypt from "bcryptjs";
 import gravatar from "gravatar";
 import path from "node:path";
 import fs from "node:fs/promises";
-import jwt from "jsonwebtoken";
-const { JWT_SECRET } = process.env;
+import { sendEmail } from "./emailServices.js";
+import { nanoid } from "nanoid";
+import loadTemplate from "../templates/loadTemplate.js";
+
 const avatarsDir = path.resolve("public", "avatars");
+
+const { PUBLIC_BASE_URL } = process.env;
 
 export const findUser = (where) => {
   return User.findOne({ where });
 };
 
+const sendVerificationEmail = async (user) => {
+  const verificationToken = nanoid();
+  const verifyLink = `${PUBLIC_BASE_URL}/api/auth/verify/${verificationToken}`;
+  const emailHtml = await loadTemplate("verifyEmail.html", { verifyLink });
+  await sendEmail(user.email, "Verify your email", emailHtml);
+  await user.update({ verificationToken });
+};
+
+export const verifyUserToken = async (verificationToken) => {
+  const user = await findUser({ verificationToken });
+  if (!user) {
+    return;
+  }
+  if (user.verified) {
+    throw HttpError(400, "Verification has already been passed");
+  }
+  await user.update({ verified: true, verificationToken: null });
+  return true;
+};
+
+export const verifyUserEmail = async (email) => {
+  const user = await findUser({ email });
+  if (!user) {
+    return;
+  }
+  if (user.verified) {
+    throw HttpError(400, "Verification has already been passed");
+  }
+  await sendVerificationEmail(user);
+  return true;
+};
+
 export const registerUser = async (payload) => {
   const hashedPassword = await bcrypt.hash(payload.password, 10);
   const newUser = await User.create({ ...payload, password: hashedPassword });
+
+  await sendVerificationEmail(newUser);
 
   const avatarURL = gravatar.url(newUser.email, { s: "250" }, true);
   await newUser.update({ avatarURL });
@@ -25,7 +63,6 @@ export const registerUser = async (payload) => {
 
 export const loginUser = async ({ email, password }) => {
   const user = await findUser({ email });
-  console.log(`token: ${user.token}`);
   if (!user) {
     throw HttpError(401, "Email or password is wrong");
   }
@@ -33,6 +70,10 @@ export const loginUser = async ({ email, password }) => {
   const passwordMatch = await bcrypt.compare(password, user.password);
   if (!passwordMatch) {
     throw HttpError(401, "Email or password is wrong");
+  }
+
+  if (!user.verified) {
+    throw HttpError(401, "Email not verified");
   }
 
   const payload = { id: user.id };
