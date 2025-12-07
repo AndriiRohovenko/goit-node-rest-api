@@ -6,6 +6,7 @@ import {
   logoutController,
   updateUserSubscription,
   updateUserAvatar,
+  verifyUserController,
 } from "../controllers/authControllers.js";
 
 import validateBody from "../helpers/validateBody.js";
@@ -43,5 +44,7 @@ authRouter.patch(
   upload.single("avatar"),
   updateUserAvatar
 );
+
+authRouter.get("/verify/:verificationToken", verifyUserController);
 
 export default authRouter;

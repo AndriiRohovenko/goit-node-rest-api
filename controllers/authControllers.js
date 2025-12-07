@@ -6,7 +6,18 @@ import {
   logoutUser,
   updateSubscription,
   updateAvatar,
+  verifyUser,
 } from "../services/authServices.js";
+
+export const verifyUserController = async (req, res) => {
+  const { verificationToken } = req.params;
+  const user = await verifyUser(verificationToken);
+
+  if (!user) {
+    return res.status(404).json({ message: "User not found" });
+  }
+  res.json({ message: "Verification successful" });
+};
 
 export const registerController = async (req, res) => {
   if (!req.body.email || !req.body.password) {
